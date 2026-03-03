@@ -54,7 +54,7 @@ function holdForSpeech(accessor: ServicesAccessor, ctrl: InlineChatController, a
 	const commandService = accessor.get(ICommandService);
 
 	// enabled or possible?
-	if (!configService.getValue<boolean>(InlineChatConfigKeys.HoldToSpeech || !speechService.hasSpeechProvider)) {
+	if (!configService.getValue<boolean>(InlineChatConfigKeys.HoldToSpeech) || !speechService.hasSpeechProvider) {
 		return;
 	}
 
@@ -72,7 +72,10 @@ function holdForSpeech(accessor: ServicesAccessor, ctrl: InlineChatController, a
 	holdMode.finally(() => {
 		if (listening) {
 			commandService.executeCommand(StopListeningAction.ID).finally(() => {
-				ctrl.widget.chatWidget.acceptInput();
+				// Only submit if the chat widget has input text captured from voice
+				if (ctrl.widget.chatWidget.getInput().trim()) {
+					ctrl.widget.chatWidget.acceptInput();
+				}
 			});
 		}
 		handle.dispose();
