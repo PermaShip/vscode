@@ -177,7 +177,14 @@ export class ViewController {
 
 		// Expand to the contiguous run of string tokens (StandardTokenType.String) around the click position.
 		const lineTokens = tokens.getLineTokens(lineNumber);
-		let startIndex = lineTokens.findTokenIndexAtOffset(column - 1);
+		const clickedIndex = lineTokens.findTokenIndexAtOffset(column - 1);
+
+		// Bail out if the clicked token is not a string token.
+		if (lineTokens.getStandardTokenType(clickedIndex) !== StandardTokenType.String) {
+			return undefined;
+		}
+
+		let startIndex = clickedIndex;
 		let endIndex = startIndex;
 		while (startIndex > 0 &&
 			lineTokens.getStandardTokenType(startIndex - 1) === StandardTokenType.String) {
@@ -191,6 +198,11 @@ export class ViewController {
 		// Verify the click is after starting or before closing quote.
 		const tokenStart = lineTokens.getStartOffset(startIndex);
 		const tokenEnd = lineTokens.getEndOffset(endIndex);
+
+		// Bail out for empty strings (e.g. "") where selecting the content would be empty.
+		if (tokenStart + 2 >= tokenEnd) {
+			return undefined;
+		}
 		if (column !== tokenStart + 2 && column !== tokenEnd) {
 			return undefined;
 		}
