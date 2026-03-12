@@ -375,6 +375,38 @@ suite('ViewController - String content selection', () => {
 		assert.strictEqual(doubleClickAt(controller, new Position(1, 10)), 'שלום');
 	});
 
+	// -- Bail-out: empty string (#d9f676b4) --
+
+	test('Empty string falls back to word select', () => {
+		//                01234567890123
+		const text = 'var x = ""; y';
+		// Token layout: [0..8) Other  [8..10) String("")  [10..14) Other
+		const controller = createViewControllerWithTokens(text, [
+			{ startIndex: 0, type: StandardTokenType.Other },
+			{ startIndex: 8, type: StandardTokenType.String },
+			{ startIndex: 10, type: StandardTokenType.Other },
+		]);
+		// Click right after the opening quote (offset 9, column 10).
+		// Before fix: _trySelectStringContent returned an empty Selection → collapsed cursor (no text selected).
+		// After fix: _trySelectStringContent returns undefined → word select fallback → non-empty selection.
+		doubleClickAt(controller, new Position(1, 10));
+		const sel = viewModel!.getSelections()[0];
+		assert.notStrictEqual(sel.startColumn, sel.endColumn, 'Expected non-empty selection after double-click on empty string');
+	});
+
+	test('Non-string token adjacent to string falls back to word select', () => {
+		//                01234567890123456789
+		const text = 'var x = "hello"; y';
+		// Token layout: [0..8) Other  [8..15) String("hello")  [15..18) Other
+		const controller = createViewControllerWithTokens(text, [
+			{ startIndex: 0, type: StandardTokenType.Other },
+			{ startIndex: 8, type: StandardTokenType.String },
+			{ startIndex: 15, type: StandardTokenType.Other },
+		]);
+		// Click at column 17 (offset 16, 'y' in Other token) → clicked token is Other → word select picks 'y'
+		assert.strictEqual(doubleClickAt(controller, new Position(1, 17)), 'y');
+	});
+
 	// -- Bail-out: mismatched quotes (#293203 — string split at braces) --
 
 	test('String token without matching closing quote falls back to word select', () => {
